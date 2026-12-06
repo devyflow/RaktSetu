@@ -101,6 +101,48 @@ export const stageTone: Record<
   NOT_NEEDED: "neutral",
 };
 
+const demoDonorPersonas = {
+  "donor-ananya": { legacy: "Ananya S.", name: "Meera J.", initials: "MJ" },
+  "donor-ravi": { legacy: "Ravi K.", name: "Kabir S.", initials: "KS" },
+  "donor-aarav": { legacy: "Aarav Mehta", name: "Adi Singh", initials: "AS" },
+  "donor-nida": { legacy: "Nida F.", name: "Zara A.", initials: "ZA" },
+} as const;
+
+export const primaryDemoDonor = demoDonorPersonas["donor-aarav"];
+
+function demoDonorIdentity(id: keyof typeof demoDonorPersonas) {
+  const { name, initials } = demoDonorPersonas[id];
+  return { id, name, initials };
+}
+
+// Only generated demo messages are passed here, never profile names or free-form input.
+export function withDemoDonorNamesInMessage(message: string) {
+  return Object.values(demoDonorPersonas).reduce(
+    (value, persona) => value.replaceAll(persona.legacy, persona.name),
+    message,
+  );
+}
+
+export function withDemoDonorNames(state: DemoState): DemoState {
+  return {
+    ...state,
+    request: {
+      ...state.request,
+      donors: state.request.donors.map((donor) => {
+        const persona = demoDonorPersonas[donor.id as keyof typeof demoDonorPersonas];
+        return persona && donor.name === persona.legacy
+          ? { ...donor, name: persona.name, initials: persona.initials }
+          : donor;
+      }),
+    },
+    notifications: state.notifications.map((note) => ({
+      ...note,
+      title: withDemoDonorNamesInMessage(note.title),
+      body: withDemoDonorNamesInMessage(note.body),
+    })),
+  };
+}
+
 const initialState: DemoState = {
   currentDonorId: "donor-aarav",
   request: {
@@ -120,9 +162,7 @@ const initialState: DemoState = {
     expiresAt: "Today, 4:00 PM",
     donors: [
       {
-        id: "donor-ananya",
-        name: "Ananya S.",
-        initials: "AS",
+        ...demoDonorIdentity("donor-ananya"),
         bloodGroup: "O+",
         distanceKm: 2.4,
         lastDonationLabel: "Eligible by recorded interval",
@@ -134,9 +174,7 @@ const initialState: DemoState = {
         responseTime: "10:24 AM",
       },
       {
-        id: "donor-ravi",
-        name: "Ravi K.",
-        initials: "RK",
+        ...demoDonorIdentity("donor-ravi"),
         bloodGroup: "O+",
         distanceKm: 3.1,
         lastDonationLabel: "Eligible by recorded interval",
@@ -148,9 +186,7 @@ const initialState: DemoState = {
         responseTime: "10:27 AM",
       },
       {
-        id: "donor-aarav",
-        name: "Aarav Mehta",
-        initials: "AM",
+        ...demoDonorIdentity("donor-aarav"),
         bloodGroup: "O+",
         distanceKm: 4.2,
         lastDonationLabel: "First-time donor · history unverified",
@@ -159,9 +195,7 @@ const initialState: DemoState = {
         stage: "INVITED",
       },
       {
-        id: "donor-nida",
-        name: "Nida F.",
-        initials: "NF",
+        ...demoDonorIdentity("donor-nida"),
         bloodGroup: "O+",
         distanceKm: 5.8,
         lastDonationLabel: "Eligible by recorded interval",
@@ -210,7 +244,7 @@ export function normalizeDemoState(value: DemoState): DemoState {
           : "WAITLISTED"
         : donor.stage,
   }));
-  return state;
+  return withDemoDonorNames(state);
 }
 
 export function getNextAcceptanceOrder(donors: DemoDonor[]) {

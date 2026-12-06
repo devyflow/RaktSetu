@@ -55,6 +55,8 @@ import {
   createDemoState,
   stageLabels,
   stageTone,
+  withDemoDonorNames,
+  withDemoDonorNamesInMessage,
   type AppRole,
   type DemoDonor,
   type DemoState,
@@ -65,9 +67,12 @@ import {
   bloodComponents,
   bloodGroups,
   collectionMethods,
+  demoStaffName,
   emergencyOverrideReasonLabel,
   emergencyOverrideReasons,
   hospitalRoleLabel,
+  withDemoStaffName,
+  withDemoWorkspaceNames,
   type CreateBloodRequestInput,
   type EmergencyOverrideReason,
   type HospitalMembership,
@@ -220,7 +225,16 @@ function readAccounts() {
     const stored = JSON.parse(
       window.localStorage.getItem(ACCOUNTS_KEY) ?? "[]",
     ) as Partial<AccountProfile>[];
-    return stored.map(normalizeAccountProfile);
+    return stored.map((item) => {
+      const profile = normalizeAccountProfile(item);
+      if (profile.role === "hospital") {
+        return { ...profile, fullName: withDemoStaffName(profile.fullName) };
+      }
+      if (profile.role === "district" && profile.fullName === "District Nodal Officer") {
+        return { ...profile, fullName: demoStaffName("DISTRICT_OVERSIGHT") };
+      }
+      return profile;
+    });
   } catch {
     window.localStorage.removeItem(ACCOUNTS_KEY);
     return [];
@@ -333,7 +347,7 @@ export default function Home() {
           revision: number;
         };
         if (!active) return;
-        setDemo(payload.state);
+        setDemo(withDemoDonorNames(payload.state));
         setRevision(payload.revision);
         setSyncMode("server");
         setNotice(
@@ -347,7 +361,7 @@ export default function Home() {
         const saved = window.localStorage.getItem(STORAGE_KEY);
         if (saved) {
           try {
-            setDemo(JSON.parse(saved) as DemoState);
+            setDemo(withDemoDonorNames(JSON.parse(saved) as DemoState));
           } catch {
             window.localStorage.removeItem(STORAGE_KEY);
           }
@@ -421,7 +435,7 @@ export default function Home() {
         ...emptyProfile(authDraft.phone),
         id: createAccountId(),
         role: staffRole,
-        fullName: staffRole === "hospital" ? "Dr. R. Sharma" : "District Nodal Officer",
+        fullName: demoStaffName(staffRole === "hospital" ? "BLOOD_BANK_OPERATOR" : "DISTRICT_OVERSIGHT"),
         bloodGroup: "Not applicable",
         city: "Lucknow",
         district: "Lucknow",
@@ -580,7 +594,7 @@ export default function Home() {
       const payload = (await response.json()) as {
         workspace: HospitalWorkspace;
       };
-      setHospitalWorkspace(payload.workspace);
+      setHospitalWorkspace(withDemoWorkspaceNames(payload.workspace));
       setSelectedMembershipId((current) => {
         if (
           current &&
@@ -633,7 +647,7 @@ export default function Home() {
               state: DemoState;
               revision: number;
             };
-            setDemo(current.state);
+            setDemo(withDemoDonorNames(current.state));
             setRevision(current.revision);
           }
           setNotice(payload.error ?? "Session refreshed. Please try the action again.");
@@ -642,9 +656,9 @@ export default function Home() {
         if (!response.ok || !payload.state || !payload.revision) {
           throw new Error(payload.error ?? "The server rejected this action.");
         }
-        setDemo(payload.state);
+        setDemo(withDemoDonorNames(payload.state));
         setRevision(payload.revision);
-        setNotice(payload.notice ?? "Action recorded.");
+        setNotice(withDemoDonorNamesInMessage(payload.notice ?? "Action recorded."));
         void loadAudit();
         void loadSafetyAssessment();
         if (action.role === "hospital") void loadHospitalWorkspace();
@@ -751,7 +765,7 @@ export default function Home() {
       if (!response.ok || !payload.workspace) {
         throw new Error(payload.error ?? "The request could not be created.");
       }
-      setHospitalWorkspace(payload.workspace);
+      setHospitalWorkspace(withDemoWorkspaceNames(payload.workspace));
       const checker = payload.workspace.memberships.find(
         (item) => item.role === "BLOOD_BANK_APPROVER",
       );
@@ -794,9 +808,9 @@ export default function Home() {
       if (!response.ok || !payload.workspace) {
         throw new Error(payload.error ?? "The request could not be approved.");
       }
-      setHospitalWorkspace(payload.workspace);
+      setHospitalWorkspace(withDemoWorkspaceNames(payload.workspace));
       if (payload.demoSession) {
-        setDemo(payload.demoSession.state);
+        setDemo(withDemoDonorNames(payload.demoSession.state));
         setRevision(payload.demoSession.revision);
       }
       setNotice(payload.notice ?? "Request approved and opened to donors.");
@@ -843,7 +857,7 @@ export default function Home() {
       if (!response.ok || !payload.workspace) {
         throw new Error(payload.error ?? "The override could not be requested.");
       }
-      setHospitalWorkspace(payload.workspace);
+      setHospitalWorkspace(withDemoWorkspaceNames(payload.workspace));
       setNotice(payload.notice ?? "Override sent to district review.");
       void loadAudit();
     } catch (error) {
@@ -888,9 +902,9 @@ export default function Home() {
       if (!response.ok || !payload.workspace) {
         throw new Error(payload.error ?? "The district decision could not be saved.");
       }
-      setHospitalWorkspace(payload.workspace);
+      setHospitalWorkspace(withDemoWorkspaceNames(payload.workspace));
       if (payload.demoSession) {
-        setDemo(payload.demoSession.state);
+        setDemo(withDemoDonorNames(payload.demoSession.state));
         setRevision(payload.demoSession.revision);
       }
       setNotice(payload.notice ?? "District decision recorded.");

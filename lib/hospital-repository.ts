@@ -19,6 +19,8 @@ import {
   bloodComponents,
   bloodGroups,
   collectionMethods,
+  demoStaffName,
+  withDemoMembershipName,
   type EmergencyOverrideReason,
   type EmergencyOverrideRecord,
   type CreateBloodRequestInput,
@@ -72,7 +74,7 @@ function membershipSeeds(userId: string) {
       id: `demo-maker:${userId}`,
       organizationId: DEMO_ORGANIZATION.id,
       accountUserId: userId,
-      displayName: "Dr. R. Sharma",
+      displayName: demoStaffName("BLOOD_BANK_OPERATOR"),
       role: "BLOOD_BANK_OPERATOR",
       status: "ACTIVE",
       isDemoPersona: true,
@@ -81,7 +83,7 @@ function membershipSeeds(userId: string) {
       id: `demo-checker:${userId}`,
       organizationId: DEMO_ORGANIZATION.id,
       accountUserId: userId,
-      displayName: "Dr. M. Khan",
+      displayName: demoStaffName("BLOOD_BANK_APPROVER"),
       role: "BLOOD_BANK_APPROVER",
       status: "ACTIVE",
       isDemoPersona: true,
@@ -95,7 +97,7 @@ function districtMembershipSeeds(userId: string) {
       id: `demo-district-approver:${userId}`,
       organizationId: DEMO_DISTRICT_AUTHORITY.id,
       accountUserId: userId,
-      displayName: "Ananya Verma, IAS",
+      displayName: demoStaffName("DISTRICT_OVERSIGHT"),
       role: "DISTRICT_OVERSIGHT",
       status: "ACTIVE",
       isDemoPersona: true,
@@ -104,14 +106,14 @@ function districtMembershipSeeds(userId: string) {
 }
 
 function mapMembership(row: typeof organizationMemberships.$inferSelect) {
-  return {
+  return withDemoMembershipName({
     id: row.id,
     organizationId: row.organizationId,
     displayName: row.displayName,
     role: row.role as HospitalStaffRole,
     status: "ACTIVE" as const,
     isDemoPersona: row.isDemoPersona,
-  } satisfies HospitalMembership;
+  } satisfies HospitalMembership);
 }
 
 function mapRequest(row: typeof bloodRequests.$inferSelect) {
@@ -246,7 +248,7 @@ export async function getHospitalWorkspace(
   const membershipNames = new Map(
     [...membershipRows, ...districtMembershipRows].map((membership) => [
       membership.id,
-      membership.displayName,
+      mapMembership(membership).displayName,
     ]),
   );
   const requestById = new Map(requestRows.map((request) => [request.id, request]));
@@ -952,7 +954,7 @@ export async function decideEmergencyOverride(input: {
     detailJson: JSON.stringify({
       overrideId: override.id,
       expiresAt,
-      approverName: membership.displayName,
+      approverName: mapMembership(membership).displayName,
     }),
   });
   await db.insert(auditEvents).values({
