@@ -113,6 +113,43 @@ export type HospitalWorkspace = {
   productionBoundary: string;
 };
 
+const demoStaffPersonas = {
+  BLOOD_BANK_OPERATOR: { legacy: "Dr. R. Sharma", name: "Dr. Kavya Desai" },
+  BLOOD_BANK_APPROVER: { legacy: "Dr. M. Khan", name: "Dr. Neel Bhat" },
+  DISTRICT_OVERSIGHT: { legacy: "Ananya Verma, IAS", name: "Isha Rao, IAS" },
+} as const;
+
+export function demoStaffName(role: HospitalStaffRole) {
+  return demoStaffPersonas[role].name;
+}
+
+export function withDemoStaffName(name: string): string {
+  return Object.values(demoStaffPersonas).find((persona) => persona.legacy === name)?.name ?? name;
+}
+
+export function withDemoMembershipName(membership: HospitalMembership): HospitalMembership {
+  return membership.isDemoPersona
+    ? { ...membership, displayName: withDemoStaffName(membership.displayName) }
+    : membership;
+}
+
+// The public Vercel preview can receive legacy records from the hosted demo API.
+export function withDemoWorkspaceNames(workspace: HospitalWorkspace): HospitalWorkspace {
+  return {
+    ...workspace,
+    memberships: workspace.memberships.map(withDemoMembershipName),
+    districtAuthority: {
+      ...workspace.districtAuthority,
+      memberships: workspace.districtAuthority.memberships.map(withDemoMembershipName),
+    },
+    emergencyOverrides: workspace.emergencyOverrides.map((override) => ({
+      ...override,
+      requestedByName: withDemoStaffName(override.requestedByName),
+      decidedByName: override.decidedByName && withDemoStaffName(override.decidedByName),
+    })),
+  };
+}
+
 export type CreateBloodRequestInput = {
   component: string;
   collectionMethod: CollectionMethod;
